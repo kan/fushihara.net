@@ -22,14 +22,14 @@
   "//dependencies": "CMS の本体は lily (別リポジトリ github.com/kan/lily)。ここに残るのはテーマが使うもの (hono/html) だけ",
   "dependencies": {
     "@kanf/lily": "^0.7.1",
-    "hono": "^4.13.19"
+    "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.8.5",
+    "@cloudflare/vitest-plugin": "^1.9.2",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.153.0"
+    "wrangler": "^4.168.0"
   }
 }
