@@ -74,10 +74,11 @@ lily の `scripts/check-fresh.mjs` にある。`src/x.ts` ↔ `dist/lib/x.js` �
 止まる ―― 黙って通すと、**古い成果物に対して型検査もテストも通り、変更が
 検証されない。**
 
-**管理画面（Vue）・`style.css`・migrations は watch の外。**
+**管理画面（Vue）と migrations は watch の外。**
 
-- 管理画面か lily の `style.css` を直したら `(cd ../lily && npm run build)` →
-  `npm run build`（`tsc` の watch は `.css` も `dist/admin` も見ない）
+- 管理画面を直したら `(cd ../lily && npm run build)` → `npm run build`
+  （`tsc` の watch は `dist/admin` を見ない）。lily の標準テーマの CSS は
+  `src/theme/style.ts` の文字列なので、watch が拾う
 - migrations を足したら `npm run db:migrate:local`
   （`wrangler.jsonc` の `migrations_dir` が `node_modules/@kanf/lily/migrations` を
   直接指しているので、**コピーは要らない**）
