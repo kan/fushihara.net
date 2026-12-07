@@ -25,11 +25,11 @@
     "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.9.2",
-    "@playwright/test": "^1.65.1",
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "typescript": "^6.0.3",
     "vitest": "^4.1.12",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.171.0"
   }
 }
