@@ -15,10 +15,10 @@
     "deploy": "npm run build && wrangler deploy -c ./wrangler.jsonc"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.171.0"
   }
 }
