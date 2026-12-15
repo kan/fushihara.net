@@ -84,10 +84,11 @@ export default {
     // どの静的アセットにも一致しなかったリクエスト（`not_found_handling` を
     // 指定していないので、アセット側は 404 を返さずにこちらへ回す）。
     if (!route) {
-      // root の /.well-known/ の転送。メソッド（OPTIONS / 405）は転送のハンドラが見る。
-      // `run_worker_first` に入れていないが、静的アセットに無いのでここに届く
+      // root の /.well-known/（転送と standard.site）。メソッド（OPTIONS / 405）は
+      // 各ハンドラが見る。`run_worker_first` に入れていないが、静的アセットに無いので
+      // ここに届く
       const wellKnown = WELL_KNOWN[url.pathname];
-      if (wellKnown) return wellKnown(request);
+      if (wellKnown) return wellKnown(request, env);
 
       const page = PAGES[url.pathname];
       if (page && (request.method === 'GET' || request.method === 'HEAD')) return page(request, env);

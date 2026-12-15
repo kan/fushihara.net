@@ -54,7 +54,7 @@ export async function layout(
   options: LayoutOptions,
   body: HtmlEscapedString | Promise<HtmlEscapedString>,
 ): Promise<string> {
-  const { site, urls, canonicalUrl, jsonLd, webMcp } = context;
+  const { site, urls, canonicalUrl, jsonLd, webMcp, standardDocument } = context;
   const title = pageTitle(site.name, options.page);
   const description = options.description ?? site.description;
   const brand = options.brandIsHeading ? 'h1' : 'p';
@@ -115,6 +115,13 @@ export async function layout(
          **組むのは lily**（core）で、テーマは置くだけ。置かないと道具がページに出ない。
          WebMCP の無いブラウザでは何もしない。404 とプレビューでは null。 -->
     ${webMcp == null ? '' : html`<script>${raw(webMcp)}</script>`}
+
+    <!-- standard.site の document の AT-URI。Bluesky へ告知した記事にだけ lily が渡す
+         （それ以外は null）。standard.site を読むサービスが、記事とレコードの結びつきを
+         確かめるのに使う。Bluesky のカードはこれを見ない。issue #79。 -->
+    ${standardDocument == null
+      ? ''
+      : html`<link rel="site.standard.document" href="${standardDocument}" />`}
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

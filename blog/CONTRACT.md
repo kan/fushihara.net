@@ -69,6 +69,7 @@ export → import で `public_id` と canonical path が変わる実装は、こ
 | `/blog/search.json?q=` | 公開記事の全文検索。下書きは索引に入らない |
 | `/blog/mcp` / `/blog/mcp/server-card` | MCP サーバー（読み取りのツールだけ）と、その Server Card |
 | `/blog/.well-known/api-catalog` / `ai-catalog.json` | API Catalog（RFC 9727）と AI Catalog。root の `/.well-known/` は本体の Worker が配る |
+| `/blog/.well-known/site.standard.publication` | standard.site の publication の AT-URI（Bluesky へ最初に告知するまでは 404）。standard.site が見る `/.well-known/site.standard.publication/blog` は本体の Worker がこれを読んで返す |
 | `/blog/media/<public_id>/<filename>` | 添付 |
 | `/blog/sitemap-index.xml` / `/blog/sitemap-0.xml` | サイトマップ（2 本に分けるのは現行の URL を維持するため） |
 | `/blog/styles.css` | スタイルシート |

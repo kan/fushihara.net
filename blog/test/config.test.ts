@@ -1,6 +1,10 @@
 import { createScheduledController, env } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { html } from 'hono/html';
+import type { PageContext } from '@kanf/lily';
 import { authMode, lily } from '../src/config.ts';
+import { layout } from '../src/site/layout.ts';
+import { theme } from '../src/site/theme.ts';
 import worker from '../src/index.ts';
 import { get, MOUNT, ORIGIN } from './helpers.ts';
 
@@ -104,5 +108,40 @@ describe('lily に渡している設定', () => {
   it('lily のアプリとして組めている（管理画面が保護の内側にある）', async () => {
     expect(lily).toBeTruthy();
     expect((await get(`${MOUNT}/admin/`)).status).toBe(403);
+  });
+});
+
+describe('standard.site（issue #79）', () => {
+  /**
+   * lily が組んだ本物の `PageContext` を借りる。**告知済みの記事はテストで作れない**
+   * （告知は Bluesky への書き込みで、レコードの列を生 SQL で埋めると lily の内側に
+   * 手を伸ばすことになる）ので、テーマに渡る値だけを差し替える。
+   */
+  async function realContext(): Promise<PageContext> {
+    const spy = vi.spyOn(theme, 'notFound');
+    try {
+      await get(`${MOUNT}/no-such-post`);
+      const context = spy.mock.calls[0]?.[0];
+      if (!context) throw new Error('lily がテーマの notFound を呼ばなかった');
+      return context;
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  const DOCUMENT = 'at://did:plc:example/site.standard.document/3abc';
+
+  it('告知済みの記事には <link rel="site.standard.document"> を出す', async () => {
+    const context = { ...(await realContext()), standardDocument: DOCUMENT };
+    const page = await layout(context, {}, html`<p>body</p>`);
+    expect(page).toContain(`<link rel="site.standard.document" href="${DOCUMENT}" />`);
+  });
+
+  it('告知していない記事と記事以外のページには出さない', async () => {
+    const context = await realContext();
+    for (const standardDocument of [null, undefined]) {
+      const page = await layout({ ...context, standardDocument }, {}, html`<p>body</p>`);
+      expect(page).not.toContain('site.standard.document');
+    }
   });
 });

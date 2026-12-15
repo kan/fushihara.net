@@ -183,16 +183,28 @@ const isLocal = (url: URL) =>
   url.hostname === '127.0.0.1' ||
   url.hostname.endsWith('.localhost');
 
+/**
+ * ブログ Worker の公開 URL（`https://fushihara.net/blog/...`）を読む。
+ *
+ * 本番は service binding（上の「取りに行き方」）。ローカルでは公開 URL をそのまま
+ * 読む。同一ゾーンで Worker ルートが再実行されないのは本番 (Cloudflare のエッジ) の
+ * 話なので、素の fetch で本番の口が読める。`url` は受けたリクエストの URL で、
+ * ローカルかどうかの判定にだけ使う。
+ */
+export function fetchBlog(
+  url: URL,
+  env: Env,
+  upstream: string,
+  init: { method?: string } = {},
+): Promise<Response> {
+  const request = { ...init, headers: { 'User-Agent': USER_AGENT } };
+  return isLocal(url) ? fetch(upstream, request) : env.BLOG.fetch(upstream, request);
+}
+
 export const blog = async (url: URL, env: Env): Promise<Response> => {
   const count = positiveInt(url, 'count', 5, 20);
   // 上流にも件数を伝える。posts.json の limit は既定 5・上限 20 で count と同じ形。
-  const upstream = `${BLOG_POSTS_URL}?limit=${count}`;
-
-  // ローカルでは公開 URL をそのまま読む。同一ゾーンで Worker ルートが再実行されない
-  // のは本番 (Cloudflare のエッジ) の話なので、素の fetch で本番の口が読める。
-  const res = isLocal(url)
-    ? await fetch(upstream, { headers: { 'User-Agent': USER_AGENT } })
-    : await env.BLOG.fetch(upstream, { headers: { 'User-Agent': USER_AGENT } });
+  const res = await fetchBlog(url, env, `${BLOG_POSTS_URL}?limit=${count}`);
   if (!res.ok) return jsonError(res.status, { posts: [] });
 
   // 上流が limit を無視しても付箋がはみ出さないよう、こちらでも絞る。

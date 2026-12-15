@@ -259,6 +259,77 @@ describe('root の /.well-known/', () => {
     expect(res.headers.get('Location')).toBe('/blog/.well-known/api-catalog?x=1');
   });
 
+  describe('standard.site の publication（issue #79）', () => {
+    const PATH = '/.well-known/site.standard.publication/blog';
+    const URI = 'at://did:plc:example/site.standard.publication/3abc';
+
+    it('307 にせず、ブログの応答を本文・ステータス・ヘッダーごと返す', async () => {
+      blogService.mockResolvedValueOnce(
+        new Response(URI, {
+          headers: { 'Content-Type': 'text/plain; charset=UTF-8', 'Access-Control-Allow-Origin': '*' },
+        }),
+      );
+
+      const res = await call(PATH);
+
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe(URI);
+      expect(res.headers.get('Content-Type')).toBe('text/plain; charset=UTF-8');
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+      // 同一ゾーンの罠（/api/blog と同じ）。素の fetch ではなく service binding を通る
+      expect(upstream).not.toHaveBeenCalled();
+      const [called, init] = blogService.mock.calls[0] as [string, RequestInit];
+      expect(called).toBe('https://fushihara.net/blog/.well-known/site.standard.publication');
+      expect(init.method).toBe('GET');
+    });
+
+    it('告知前でブログが 404 なら 404 のまま返す', async () => {
+      blogService.mockResolvedValueOnce(new Response('Not Found', { status: 404 }));
+      expect((await call(PATH)).status).toBe(404);
+    });
+
+    it('HEAD はブログへそのまま渡す', async () => {
+      blogService.mockResolvedValueOnce(new Response(null));
+      await call(PATH, { method: 'HEAD' });
+      expect((blogService.mock.lastCall as [string, RequestInit])[1].method).toBe('HEAD');
+    });
+
+    it('OPTIONS はブログへ渡さず CORS の 204、ほかのメソッドは 405', async () => {
+      // ブログへ渡すと Access-Control-Request-Headers が届かず、preflight が通らない
+      const preflight = await call(PATH, { method: 'OPTIONS' });
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('*');
+      expect(preflight.headers.get('Access-Control-Allow-Headers')).toBe('*');
+
+      expect((await call(PATH, { method: 'POST' })).status).toBe(405);
+      expect(blogService).not.toHaveBeenCalled();
+    });
+
+    it('ブログを呼べなかったら 502 を返す（Worker ごと落とさない）', async () => {
+      blogService.mockRejectedValueOnce(new Error('binding down'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const res = await call(PATH);
+
+      expect(res.status).toBe(502);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    it('ローカルでは公開 URL を直接読む', async () => {
+      upstream.mockResolvedValueOnce(new Response(URI));
+
+      const ctx = createExecutionContext();
+      const request = new Request(
+        `https://fushihara.kan.localhost${PATH}`,
+      ) as unknown as Parameters<typeof worker.fetch>[0];
+      const res = await worker.fetch(request, env, ctx);
+      await waitOnExecutionContext(ctx);
+
+      expect(await res.text()).toBe(URI);
+      expect(blogService).not.toHaveBeenCalled();
+    });
+  });
+
   it('知らない well-known は 404 のまま', async () => {
     const res = await call('/.well-known/agent-card.json');
     expect(res.status).toBe(404);

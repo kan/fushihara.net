@@ -14,6 +14,7 @@ import {
   SITEMAP_PATH,
   sitemapXml,
 } from '../src/agent';
+import { fetchBlog } from './api';
 
 /**
  * Markdown を返すか。**`text/markdown` が `text/html` より上に来るときだけ。**
@@ -153,24 +154,35 @@ export function sitemap(request: Request): Response {
  *   SHALL）。転送を追わずに HEAD の応答だけを見るクライアントにも見えるように
  * - GET / HEAD / OPTIONS 以外は 405。クエリは転送先へそのまま渡す
  */
+const CORS = { 'Access-Control-Allow-Origin': '*' };
+
+/**
+ * root の well-known に共通のメソッドの扱い。OPTIONS には CORS の 204、GET / HEAD 以外には
+ * 405 を返す。GET / HEAD なら null（呼び出し側が応答を組む）。
+ */
+function rejectMethod(request: Request): Response | null {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...CORS,
+        'Access-Control-Allow-Methods': 'GET, HEAD',
+        'Access-Control-Allow-Headers': '*',
+      },
+    });
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  return null;
+}
+
 function redirectTo(target: string, link: string | null) {
   return (request: Request): Response => {
-    const cors = { 'Access-Control-Allow-Origin': '*' };
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: {
-          ...cors,
-          'Access-Control-Allow-Methods': 'GET, HEAD',
-          'Access-Control-Allow-Headers': '*',
-        },
-      });
-    }
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
-    }
+    const rejected = rejectMethod(request);
+    if (rejected) return rejected;
     const headers: Record<string, string> = {
-      ...cors,
+      ...CORS,
       Location: `${target}${new URL(request.url).search}`,
       'Cache-Control': 'public, max-age=3600',
     };
@@ -179,14 +191,59 @@ function redirectTo(target: string, link: string | null) {
   };
 }
 
-/** `WELL_KNOWN_REDIRECTS` の各パスのハンドラ。`worker/index.ts` が `PAGES` より先に引く */
-export const WELL_KNOWN: Readonly<Record<string, (request: Request) => Response>> =
-  Object.fromEntries(
+/**
+ * standard.site の publication の AT-URI。issue #79。
+ *
+ * publication の URL がパスを持つ（`https://fushihara.net/blog`）と、standard.site を読む
+ * サービスは `/.well-known/site.standard.publication/blog` を見に行く。lily は
+ * `/blog/.well-known/site.standard.publication` で配り、mount の外は配らない。
+ *
+ * - **上の転送と違い、307 にせずブログの応答をそのまま返す。** standard.site の文書は
+ *   リダイレクトを追うかどうかに触れておらず、追わない検証側では 307 で失敗する
+ * - 値はブログの D1 にあり、Bluesky へ最初に告知したときに書かれる。それまでは
+ *   ブログが 404 を返し、ここもそのまま 404 になる
+ * - ステータスとヘッダー（CORS とキャッシュの指定）もブログのものをそのまま返す
+ * - **OPTIONS はブログへ渡さず、ここで 204 を返す**（`rejectMethod()`）。`fetchBlog()` は
+ *   要求のヘッダーを運ばないので、渡すと `Access-Control-Request-Headers` が lily に届かず、
+ *   preflight が通らない
+ * - ブログを呼べなかったとき（binding が例外を投げた）は 502。捕まえないと Worker ごと
+ *   落ちて、Cloudflare の 1101 のページが返る
+ */
+export const STANDARD_PUBLICATION_PATH = '/.well-known/site.standard.publication/blog';
+const BLOG_STANDARD_PUBLICATION = 'https://fushihara.net/blog/.well-known/site.standard.publication';
+
+async function standardPublication(request: Request, env: Env): Promise<Response> {
+  const rejected = rejectMethod(request);
+  if (rejected) return rejected;
+  try {
+    const res = await fetchBlog(new URL(request.url), env, BLOG_STANDARD_PUBLICATION, {
+      method: request.method,
+    });
+    return new Response(res.body, res);
+  } catch (error) {
+    console.error('standard.site の publication を取れなかった', error);
+    return new Response('Bad Gateway', {
+      status: 502,
+      headers: { ...CORS, 'Cache-Control': 'no-store' },
+    });
+  }
+}
+
+type WellKnownHandler = (request: Request, env: Env) => Response | Promise<Response>;
+
+/**
+ * root の `/.well-known/` のハンドラ。`worker/index.ts` が `PAGES` より先に引く。
+ * `WELL_KNOWN_REDIRECTS` の転送と、standard.site の publication。
+ */
+export const WELL_KNOWN: Readonly<Record<string, WellKnownHandler>> = {
+  ...Object.fromEntries(
     Object.entries(WELL_KNOWN_REDIRECTS).map(([path, target]) => [
       path,
       redirectTo(target, path === API_CATALOG_PATH ? `<${API_CATALOG_PATH}>; rel="api-catalog"` : null),
     ]),
-  );
+  ),
+  [STANDARD_PUBLICATION_PATH]: standardPublication,
+};
 
 /**
  * どの静的アセットにも一致しなかったリクエスト。

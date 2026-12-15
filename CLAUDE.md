@@ -630,6 +630,7 @@ sitemap.xml もこの経路で返している（静的ファイルではない�
 | `/robots.txt` | AI のクローラを含めて全部許可。ブログの管理画面と API（`/blog/admin/` と `/blog/api/`）だけ `Disallow` |
 | `/sitemap.xml` | `/` の 1 件だけ。ブログの記事はブログのサイトマップが持つ |
 | `/.well-known/api-catalog` / `ai-catalog.json` / `mcp/server-card.json` | ブログ（lily）の文書へ 307 で転送する（`worker/pages.ts` の `WELL_KNOWN_REDIRECTS`） |
+| `/.well-known/site.standard.publication/blog` | ブログ（lily）の応答をそのまま返す（転送しない。下の「root の `/.well-known/`」） |
 | どれにも一致しないもの | `Accept: text/markdown` なら Markdown の 404。それ以外は素の 404 |
 
 - **Markdown は付箋のデータ（`board-data.ts`）から組む。** `index.html` には
@@ -700,6 +701,23 @@ sitemap.xml もこの経路で返している（静的ファイルではない�
 - **転送先が実在するかはテストで見ていない**（lily のパスは本体のテストから引けない）。
   lily を上げたら `curl -sIL https://fushihara.net/.well-known/api-catalog` などで確かめる
 - `test/worker.test.ts` の「root の /.well-known/」が見ている
+
+**standard.site の `/.well-known/site.standard.publication/blog` だけは転送しない。**
+BLOG の service binding でブログの `/blog/.well-known/site.standard.publication` を読む。
+返すのは、その本文、ステータス、ヘッダーそのまま（`worker/pages.ts` の `standardPublication()`）。
+経緯は [issue #79](https://github.com/kan/fushihara.net/issues/79)。
+
+- **307 にしないこと。** standard.site の文書（https://standard.site/docs/verification ）は、
+  検証側がリダイレクトを追うかどうかに触れていない（2026-12-15 に確認）。追わない検証側では
+  307 で失敗する
+- 中身は publication の AT-URI。値はブログの D1 にあり、lily が書くのは記事を Bluesky へ
+  最初に告知したとき。**告知するまでは、ブログとこのパスの両方が 404 を返す**
+- 素の fetch で読まないのは `/api/blog` と同じ理由（「取りに行き方（同一ゾーンの罠）」）。
+  ローカルでは `fetchBlog()` が公開 URL を素の fetch で読む
+- **ブログのサイトの URL か mount を変えたら、このパスも変える。** standard.site は
+  publication の URL のパスを `/.well-known/site.standard.publication` の後ろに付けて見に行く
+- 記事ページの `<link rel="site.standard.document">` はブログのテーマが出す
+  （`blog/src/site/layout.ts`。`blog/test/config.test.ts` が見ている）
 
 ### tsconfig を分けている理由
 
