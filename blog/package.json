@@ -21,7 +21,7 @@
   },
   "//dependencies": "CMS の本体は lily (別リポジトリ github.com/kan/lily)。ここに残るのはテーマが使うもの (hono/html) だけ",
   "dependencies": {
-    "@kanf/lily": "^0.8.0",
+    "@kanf/lily": "^0.9.0",
     "hono": "^5.0.1"
   },
   "devDependencies": {
