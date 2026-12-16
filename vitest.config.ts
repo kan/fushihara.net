@@ -6,8 +6,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      wrangler: { configPath: './wrangler.jsonc' },
-      // wrangler.jsonc の service binding (BLOG → fushihara-net-blog) は、この
+      config: './cloudflare.config.ts',
+      // cloudflare.config.ts の service binding (BLOG → fushihara-blog) は、この
       // プールには存在しないので置き換える。無いままだと workerd が起動時に
       // 「no such service is defined」で落ちてテストが 1 つも動かない。
       //

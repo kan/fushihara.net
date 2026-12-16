@@ -90,7 +90,7 @@ function siteMeta(): Plugin {
 
 export default defineConfig({
   // favicon 一式は本体とブログの両方が同じものを配る必要があるので shared/ に置き、
-  // 本体はここを向け、ブログは blog/scripts/build.mjs が dist/ へコピーする。
+  // 本体はここを向け、ブログは blog/vite.config.ts の lilyAssets() が合わせる。
   // 2 箇所にコピーを持つと必ず片方だけ古くなる。
   publicDir: 'shared/public',
   plugins: [cloudflare(), siteMeta(), relMe(), jsonLd()],

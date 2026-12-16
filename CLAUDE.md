@@ -35,7 +35,7 @@ Worker 名だけ `fushihara-blog` に寄せた。名前を揃えるために記�
 404 を返す。将来 `/blogroll` のようなパスが要るなら、より長い route を足せば
 そちらが優先される。
 
-ブログは `blog/` に独自の `package.json` / `wrangler.jsonc` / `tsconfig.json` を持つ
+ブログは `blog/` に独自の `package.json` / `cloudflare.config.ts` / `tsconfig.json` を持つ
 独立プロジェクトで、依存は本体と混ざっていない（本体の `tsc -b` にも入っていない）。
 詳細は「ブログ（blog/）」節と `blog/README.md`。
 
@@ -49,9 +49,24 @@ Worker 名だけ `fushihara-blog` に寄せた。名前を揃えるために記�
 Worker のスクリプトは無い。デプロイは `.github/workflows/deploy-app.yml`。
 
 - **サービスの一覧は `app/services.ts` の 1 か所。** `index.html` はビルドが作る
-- **アプリ側に認証は無い。** 入口は Custom Domain だけ（`workers_dev` と
-  `preview_urls` は閉じてある）。Access の設定とホーム画面への追加は `app/README.md`
+- **アプリ側に認証は無い。** 入口は Custom Domain だけで、`workersDev` と `previewUrls` は
+  `app/cloudflare.config.ts` で閉じてある。Access の設定とホーム画面への追加は `app/README.md`
 - `shared/tokens.css`（色）と `shared/public/favicon.svg`（Blog のアイコン）を読む
+- **`vite build` が `dist/` を `.cloudflare/output` へ出し、E2E（`vite preview`）と
+  デプロイ（`cf deploy --prebuilt`）は同じ出力を使う。** **`vite dev` は `_headers` を
+  当てない**ので使わない
+
+**Worker の設定は 3 つとも `cloudflare.config.ts`（cf と `@cloudflare/vite-plugin` 2.x）。
+wrangler は使わない（依存にも無い）。** 経緯は
+[issue #31](https://github.com/kan/fushihara.net/issues/31) と
+[#69](https://github.com/kan/fushihara.net/issues/69)。`wrangler.jsonc` や `wrangler` の
+コマンドを足して戻さないこと。
+
+- **本体の `cloudflare.config.ts` は `domains` と `workersDev: true` / `previewUrls: true` を
+  明示している。** cf の既定では、domains か route があると workers.dev が閉じる。
+  wrangler の既定（開く）とは逆なので、書かないと、デプロイで今まで開いていた workers.dev が閉じる
+- ビルドの出力は `.cloudflare/output/v1/`、型は `cf workers types` が `.cloudflare/types/` に
+  作る（どちらも git 管理外）。手元の D1 と R2 は `.cloudflare/state`
 
 ## Commands
 
@@ -60,9 +75,9 @@ npm install
 npm run dev      # vite dev。localhost:5173。@cloudflare/vite-plugin が workerd 上で
                  # /api/* を実行するので、API も含めてローカルで動く
 npm run dev:roji # 同じ dev サーバーを roji run 経由で起動する。https://fushihara.kan.localhost/
-npm run build    # wrangler types → tsc -b（型チェックのみ）→ vite build
+npm run build    # cf workers types → tsc -b（型チェックのみ）→ vite build
 npm run preview  # ビルドしたものを workerd で配信（localhost:4173）
-npm run deploy   # build して wrangler deploy
+npm run deploy   # build して cf deploy --prebuilt
 
 npm test         # Vitest。worker/ は実 workerd 上で動く
 npm run test:e2e # Playwright。本番ビルドを preview で配信して desktop / mobile を検証
@@ -96,24 +111,38 @@ npm run typecheck
 ```bash
 cd blog
 npm install
-npm run build            # 静的アセットの合流（shared/public + blog/public + lily の管理画面）
-npm run db:migrate:local # ローカル D1 にマイグレーションを当てる
+npm run dev              # vite。localhost:5173（本体の npm run dev と同時なら別のポートになる）
 npm run db:seed:local    # 開発用の記事を入れる（seeds/dev.sql）
-npm run dev              # localhost:8787
 npm test                 # Vitest。**配線だけ**（Access / cron / 自前テーマ / 日付の一致）
-npm run test:e2e         # Playwright。wrangler dev に対して回す（localhost:8788）
-npm run typecheck        # wrangler types → tsc（src / e2e の 2 プロジェクト）
-npm run deploy           # build して wrangler deploy
+npm run test:e2e         # Playwright。vite の dev サーバーに対して回す（localhost:8788）
+npm run typecheck        # cf workers types → tsc（src / e2e の 2 プロジェクト）
+npm run build            # vite build（.cloudflare/output へ）
+npm run deploy           # cf deploy（ビルドから行う）
 ```
 
-`npm ci` を忘れたまま blog を触ると `scripts/build.mjs` が理由付きで止まる
-（素通しすると、失敗するのは後ろの `wrangler` の bundle か空の管理画面になる）。
-lily を手元の木へ向けて往復する手順は `blog/README.md` の「lily の直し方」。
+静的アセット（`shared/public` + `blog/public` + lily の管理画面）は `blog/static-assets.ts` の
+`blogAssets()`（lily の `lilyAssets()`）が合わせる。`vite.config.ts` と `vitest.config.ts` の
+両方が読むので、`vite dev`、`vite build`、Vitest のどれでも走り、
+先にビルドする手は要らない。`npm ci` を忘れたまま blog を触ると `lilyAssets()` が
+理由付きで止まる。lily を手元の木へ向けて往復する手順は `blog/README.md` の「lily の直し方」。
 
-**ビルドしていないと `wrangler` も `vitest` も動かない**（`assets.directory` が
-`dist/` を指すため。どちらも `pretest` で自動的に走る）。管理画面は
-`http://localhost:8787/blog/admin/` で、ローカルは `ACCESS_TEAM` が空なので
-`localhostOnly` に落ちて開ける。
+**マイグレーションの手順は無い。** lily（0.10.0 から）が、最初のリクエストで足りないものを
+当てる。本番と手元で動きは同じで、記録は wrangler と同じ `d1_migrations` に残る。`db:seed:local` だけは
+表を先に作る必要があるので、`cf d1 migrations apply --local` を前に挟んでいる。
+
+管理画面は `http://localhost:5173/blog/admin/` で、Access の vars は本番（`production`）で
+だけ入る（`blog/cloudflare.config.ts`）ので、手元では `localhostOnly` が選ばれて開ける。
+
+- **`.dev.vars` で vars を打ち消す形に戻さないこと。** vite-plugin 2.x と vitest-plugin の
+  `config` 経路では、`.dev.vars` が `bindings.text()` の値を打ち消さない（#69）
+- **ブログの E2E の `webServer` は `vite dev`。** `cf dev` は vite を別のプロセスグループで
+  起動するので Playwright が終了しなくなり、`vite preview` はビルドの `mode` が
+  `production` になって管理 API が 403 になる（`blog/playwright.config.ts`）。D1 と R2 は
+  `BLOG_PERSIST_TO` で `.cloudflare/e2e` に分ける
+- **vitest-plugin は Vite の `publicDir` を読まない。** `blog/vitest.config.ts` は
+  `lilyAssets()` で合わせた先を `miniflare.assets` に渡している（外すと favicon のテストが 500）
+- CSS は `?raw` で文字列として読む（`blog/src/site/stylesheet.ts`）。外すと Vite が CSS として
+  処理し、default export が無いとしてビルドが止まる
 
 lint の設定はない。型チェックは本体側が `tsc -b` で 4 つのプロジェクト
 （app / worker / test / e2e）、blog が `tsc` で 2 つ（src / e2e）を見る。
@@ -187,7 +216,7 @@ main への push で動く。
   `blog/**` か `app/**` だけの変更は、下の `paths-ignore` でワークフローごと走らない）
 - `deploy` は `changes` ジョブの判定で、**配信物に影響する変更があるときだけ**走る。
   対象は `src/` `shared/` `worker/` `index.html` `package.json`
-  `package-lock.json` `vite.config.ts` `wrangler.jsonc`。ドキュメント・テスト・
+  `package-lock.json` `vite.config.ts` `cloudflare.config.ts`。ドキュメント・テスト・
   tsconfig・CI 設定だけの変更ではデプロイしない
 - 判定の比較元は **`deployed` タグ**（deploy ジョブが成功時に進める軽量タグ）。
   直前の push と比べてはいけない。テスト失敗などでデプロイされずに終わった変更が、
@@ -200,7 +229,7 @@ main への push で動く。
 注意点:
 
 - **`.github/` は `deploy_paths` に入っていない。** deploy ステップ自体を変えた
-  （`wrangler deploy` にオプションを足した等）コミットではデプロイが走らないので、
+  （`cf deploy` にオプションを足した等）コミットではデプロイが走らないので、
   その変更を試したいときは `workflow_dispatch` を回す
 - デプロイ先を変えるパスを増やしたら `deploy_paths` にも足すこと
 - `git diff` には **`--no-renames`** が要る。付けないと配信パスの外へ移動した
@@ -217,9 +246,15 @@ main への push で動く。
 `blog/**` `shared/**` と自分自身が変わったときだけ動く。テストが通れば main から
 そのままデプロイする。
 
-**マイグレーションが先、`wrangler deploy` が後。** 逆にすると、新しい列を読むコードが
-古いスキーマに当たる時間ができる。裏を返すと `migrations/` は追加のみで書くという
-前提で、列や表を落とすときはこの順序では守れない（そのときは 2 回に分けて出す）。
+**マイグレーションの手順は無い。** `npm run deploy`（`cf deploy`）がビルドしてデプロイし、
+lily がデプロイ後の最初のリクエストで足りないマイグレーションを当てる。当て終わるまで、
+新しいスキーマを読むリクエストは失敗しうる。lily の `migrations/` は追加のみで書くという
+前提で、列や表を落とすときは 2 回に分けて出す。
+
+**lily は当てるのに失敗してもリクエストを配り続ける**ので、デプロイのステップは成功で
+終わる。そのため deploy ジョブの最後で `/blog/posts.json` を叩き、200 でなければ落とす。
+**`npm run deploy` の `--mode production` を外さないこと。** Access と Bluesky の vars は
+`production` でだけ入る。
 
 **本体の `changes` ジョブ（`deployed` タグとの差分判定）は意図的に持ち込んでいない。**
 `paths` フィルタが既に「ブログに関係する変更のときだけ動く」を保証しているうえ、
@@ -232,8 +267,8 @@ push で丸ごと出し直される。本体にあの仕組みが要るのは「
 **ランチャーは `tokens.css` を Lightning CSS を通さずに連結する**ので、`light-dark()` は
 書き下されずにそのまま配られる。
 
-**CI のトークンは「Account API Token」。** `db:migrate` が `code: 7403`（D1 への
-アクセス権限なし）で落ちたとき、User API Token の一覧を見ても目当てのものが無い。
+**CI のトークンは「Account API Token」。** デプロイが `code: 7403`（権限なし）で
+落ちたとき、User API Token の一覧を見ても目当てのものが無い。
 編集するのは Manage Account → API Tokens の方で、要るのは Account / D1 / Edit。
 
 ### action の固定
@@ -587,7 +622,7 @@ Worker から同一ゾーンの URL へのサブリクエストは、**その Wo
 origin へ向かう**。このゾーンに origin は無いので 522（接続タイムアウト）になる。
 本番で踏んだ。**ローカル dev は素の外向き fetch なので、これを一切再現しない。**
 
-そのため `wrangler.jsonc` の `services`（`BLOG` → `fushihara-blog`）でブログ
+そのため `cloudflare.config.ts` の `BLOG`（`bindings.worker()` → `fushihara-blog`）でブログ
 Worker を直接呼ぶ。ローカルにはそのセッションが無く binding は 503 しか返さないので、
 `worker/api.ts` の `isLocal()` が `localhost` / `127.0.0.1` / `*.localhost`
 （roji run が付けるホスト名）のときだけ公開 URL への
@@ -600,11 +635,11 @@ service binding はテストのプールにも存在しないので、`vitest.co
 
 ### ルーティング設定
 
-`wrangler.jsonc` の `assets.run_worker_first: ["/api/*", "/"]` で、API パスと
+`cloudflare.config.ts` の `assets.runWorkerFirst: ['/api/*', '/']` で、API パスと
 トップページだけ Worker に流す（Pages の `_routes.json` 相当）。それ以外は
 静的アセットが直接返る。
 
-**`not_found_handling` は指定していない（既定の `"none"`）。** どのアセットにも
+**`notFoundHandling` は指定していない（既定の `"none"`）。** どのアセットにも
 一致しないリクエストは Worker に届き、`worker/pages.ts` が受ける。robots.txt と
 sitemap.xml もこの経路で返している（静的ファイルではない）。HTML の 404 は
 今までどおり、アセット側の本文の無い 404 をそのまま返す。
@@ -613,7 +648,7 @@ sitemap.xml もこの経路で返している（静的ファイルではない�
   届いた（実測）。それでも `"none"` にしてあるのは、`404.html` を置いた日に
   アセット側が答えて Worker に届かなくなり、robots.txt、sitemap.xml、Markdown の
   404 が黙って消えるため
-- **`404.html` を置くなら、robots.txt と sitemap.xml を `run_worker_first` に足すこと**
+- **`404.html` を置くなら、robots.txt と sitemap.xml を `runWorkerFirst` に足すこと**
   （E2E の「robots.txt が sitemap.xml を指し、sitemap.xml が配られる」が検知する）
 - 存在しないパスへのリクエスト（ボットの `/wp-login.php` など）も Worker を呼ぶ
 
@@ -694,8 +729,8 @@ sitemap.xml もこの経路で返している（静的ファイルではない�
   転送を追わずに HEAD の応答だけを見るクライアントのため
 - **転送は `PAGES` より先に引く**（`worker/index.ts`）。`PAGES` は GET / HEAD しか
   通さないので、そこに入れると OPTIONS が 404 になる
-- `/.well-known/*` は `run_worker_first` に入れていない。静的アセットに無いので
-  Worker に届く（上の「ルーティング設定」の `not_found_handling`）
+- `/.well-known/*` は `runWorkerFirst` に入れていない。静的アセットに無いので
+  Worker に届く（上の「ルーティング設定」の `notFoundHandling`）
 - **lily で `mcp: false` にしたら、`ai-catalog.json` と `mcp/server-card.json` の行を消す。**
   lily はその 2 つを配らなくなり、転送の先が 404 になる
 - **転送先が実在するかはテストで見ていない**（lily のパスは本体のテストから引けない）。
@@ -732,8 +767,10 @@ BLOG の service binding でブログの `/blog/.well-known/site.standard.public
 に明示的に足す必要がある（列挙していないファイルを import するとエラーになる）。
 `blog/` は独立プロジェクトなので、この `references` には入らない（あちらの `tsc` が見る）。
 
-`worker-configuration.d.ts` は `wrangler types` の生成物（`Env` とランタイム型）で
-git 管理外。`wrangler.jsonc` を変えたら再生成が要る（`npm run build` が毎回走らせる）。
+`.cloudflare/types/index.d.ts` は `cf workers types` の生成物（`Env` とランタイム型）で
+git 管理外。`cloudflare.config.ts` を変えたら再生成が要る（`npm run build` と
+`npm run typecheck` が毎回走らせる）。生成された型が `cloudflare.config.ts` を import する
+ので、`tsconfig.worker.json` と `tsconfig.test.json` の `include` にそれも入れてある。
 
 ### テーマ（ライト / ダーク）
 
@@ -778,15 +815,16 @@ JS は `data-theme` を切り替えるだけで、色を一切持たない。
 ### favicon
 
 実体は **`shared/public/`** に置き、本体は `vite.config.ts` の `publicDir` がそこを
-向き、ブログは `blog/scripts/build.mjs` が `dist/` へコピーする。同じアイコンを
+向き、ブログは `blog/static-assets.ts` の `blogAssets()`（lily の `lilyAssets()`）が合わせる。同じアイコンを
 2 箇所に置くと必ず片方だけ古くなるため。ブログ側の参照は `/blog/favicon.svg` のように
 mount 付きになり、`<mount>/favicon.svg` への要求を Worker が binding 経由で読み替える
 （配るものの一覧は `blog/src/site/meta.ts` の `ASSET`。**lily の設定として渡す**ので、
 core は 1 つも知らない）。
 
 **片方のサイトだけの静的ファイルが要るようになったら、置き場所を分けること。**
-`shared/public/` に置いたものは両サイトに配られる。ブログ側はコピーなので
-`build.mjs` で選べるが、本体は `publicDir` を丸ごと向けているので選べない。
+`shared/public/` に置いたものは両サイトに配られる。ブログ側は `lilyAssets()` の
+`public` に並べたディレクトリを重ねるだけで選べない。本体も `publicDir` を丸ごと
+向けているので選べない。
 「本体だけ」に効かせたい静的ファイルが出たら、本体に `public/` を戻して
 共有物をビルド前にコピーする形へ寄せる（`robots.txt` と `sitemap.xml` は静的
 ファイルにせず、本体の Worker が組んでいる。「AI エージェント向け」参照）。
@@ -843,8 +881,8 @@ core は 1 つも知らない）。
 | `blog/public/ogp.png` | ブログ（`/blog/ogp.png`） | `f.` マーク + 「ふしはらねっとのぶろぐ」 |
 
 最初は共有の 1 枚を両方が使っていたが、**どちらのリンクを貼っても同じ絵が出る**ので
-分けた。`blog/scripts/build.mjs` は共有（favicon 3 点）を先にコピーしてから
-`blog/public` を被せるので、**同じ名前があればブログ側が勝つ**。順序を入れ替えると
+分けた。`blog/static-assets.ts` の `blogAssets()` は共有（`shared/public`）を先に、
+`blog/public` を後に並べるので、**同じ名前があればブログ側が勝つ**。順序を入れ替えると
 本体の絵が黙って配られる（`blog/e2e/blog.spec.ts` の「配信物」節がバイト列で見張る）。
 
 **`og:image` は絶対 URL でないとクローラが解決できない**ので、本体は `index.html` に
@@ -968,18 +1006,12 @@ blog/       fushihara.net としての設定・テーマ・静的アセット・
 **往復したいときだけ `file:` か `npm link` で手元の木へ向ける。** そのときは
 lily の `exports` が `dist/lib`（`tsc` が出した `.js` + `.d.ts`）を指すので、
 **`.ts` を直しただけでは blog に届かない** ―― あちらで `npm run build:lib:watch` を
-併走させること。`blog/scripts/build.mjs` が古い `dist/lib` を弾く（判定は lily の
+併走させること。lily の `lilyAssets()` が起動時に古い `dist/lib` を弾く（判定は lily の
 `scripts/check-fresh.mjs`。黙って通すと**古い成果物に対してテストが通る**）。
 
 **管理画面と migrations だけは別扱い。** 前者は lily がビルド済みを同梱し、
-`blog/scripts/build.mjs` が `node_modules/@kanf/lily/dist/admin` をコピーする
-（利用側に Vue のツールチェインを要求しない）。後者は `wrangler.jsonc` の
-`migrations_dir` が `./node_modules/@kanf/lily/migrations` を**直接指す**
-（`migrations_dir` はパスなので、パッケージの中を指せる。コピーの仕組みが要らない）。
-
-**テーマの CSS は `rules` の Text ルールで文字列になる。これは node_modules にも効く。**
-ただし `fallthrough: true` を付けること。付けないと wrangler の既定ルール
-（`**/*.txt` `**/*.html` `**/*.sql`）がまるごと無効になる。
+`lilyAssets()` が静的アセットへ合わせる（利用側に Vue のツールチェインを要求しない）。
+後者は lily の `dist/lib` に埋め込まれていて、Worker が自分で当てる。
 
 設計の正本は [issue #5](https://github.com/kan/fushihara.net/issues/5)、CMS の使い方と
 公開 API は [lily の README](https://github.com/kan/lily#readme)、**「なぜそう
@@ -1005,15 +1037,10 @@ lily の `exports` が `dist/lib`（`tsc` が出した `.js` + `.d.ts`）を指�
 
 - **mount は `src/site/meta.ts` の `MOUNT_PATH` 1 行。** ユニットテストも E2E も
   そこから引くので、mount を動かしても spec を書き換えずに済む
-- **`.dev.vars` が Access の設定をローカルだけ打ち消す。** 本番の値は
-  `wrangler.jsonc` の `vars`。vitest のプールも `.dev.vars` を読むので、
-  テストから見える `ACCESS_TEAM` は空になる
-- **route を書くと `wrangler dev` のリクエスト host が実ドメインになる。**
-  `localhostOnly` が効かなくなるので `"dev": { "host": "localhost" }` で戻す
+- **Access と Bluesky の vars は `mode === 'production'` のときだけ入る**
+  （`blog/cloudflare.config.ts`）。dev と Vitest からは `ACCESS_TEAM` が空に見える
 - テストは実 workerd + 実 D1 で動く。**D1 の制約は生 SQL で叩いて確かめる**
   （query layer 越しに見ても、制約が効いているかの検証にならない）
-- `wrangler` を叩くときは `-c ./wrangler.jsonc` が要る（リポジトリ直下に本体の
-  `.wrangler/deploy/config.json` があると、どちらの設定か分からず落ちる）
 - **記事の出し入れは portable な zip（lily の `src/core/transfer/`）。** 形は
   `posts/<canonical>/index.md` + 添付で、Astro 版の frontmatter がそのまま読める。
   よそから記事を持ち込むときもこの経路を通す（`CONTRACT.md`）

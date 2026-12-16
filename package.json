@@ -6,23 +6,23 @@
   "scripts": {
     "dev": "vite dev",
     "dev:roji": "roji run fushihara -- vite dev --port {port} --strictPort",
-    "build": "wrangler types && tsc -b && vite build",
+    "build": "cf workers types && tsc -b && vite build",
     "preview": "npm run build && vite preview",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && cf deploy --prebuilt",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "typecheck": "wrangler types && tsc -b"
+    "typecheck": "cf workers types && tsc -b"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.0",
+    "@cloudflare/vite-plugin": "^2.1.0",
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "cf": "^1.1.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^4.1.12",
-    "wrangler": "^4.173.1"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@kanf/wema": "^0.18.0",

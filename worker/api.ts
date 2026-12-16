@@ -141,7 +141,7 @@ export const githubLanguages = forAllowedUser(async (url, user) => {
 //
 // **素の fetch で叩いてはいけない。** 同一ゾーンの URL へのサブリクエストは Worker
 // ルートを再実行せず origin へ向かうので、origin を持たないこのゾーンでは 522 に
-// なる (本番で踏んだ)。wrangler.jsonc の service binding 経由で直接呼ぶ。
+// なる (本番で踏んだ)。cloudflare.config.ts の service binding 経由で直接呼ぶ。
 // URL はホスト名を見られないが、ブログ Worker のパス解決に /blog/ が要る。
 //
 // **読むのは posts.json で、RSS ではない。** lily が本体サイトのために生やしている

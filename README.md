@@ -24,10 +24,8 @@ The blog is an independent project with its own dependencies:
 ```bash
 cd blog
 npm install
-npm run db:migrate:local   # local D1
-npm run db:seed:local      # sample posts
-npm run build              # wrangler serves dist/, so this is required
-npm run dev                # localhost:8787/blog/
+npm run db:seed:local      # sample posts (lily applies its own migrations)
+npm run dev                # localhost:5173/blog/
 ```
 
 Posts live in D1, not in this repository, so writing one takes no commit.
