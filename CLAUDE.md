@@ -37,7 +37,7 @@ Worker 名だけ `fushihara-blog` に寄せた。名前を揃えるために記�
 
 ブログは `blog/` に独自の `package.json` / `cloudflare.config.ts` / `tsconfig.json` を持つ
 独立プロジェクトで、依存は本体と混ざっていない（本体の `tsc -b` にも入っていない）。
-詳細は「ブログ（blog/）」節と `blog/README.md`。
+詳細は「ブログ（blog/）と CMS（@kanf/lily）」節と `blog/README.md`。
 
 リポジトリ直下の `shared/` だけが両方から読まれる（色トークン / テーマの保存キー /
 日付の JST 整形 / 持ち主のプロフィール（SNS の URL）/ `shared/public/` の favicon 一式）。下の `app/` も、そのうち
@@ -893,7 +893,7 @@ core は 1 つも知らない）。
 `blog/e2e/blog.spec.ts` の「配信物」節が meta と実体を突き合わせている。
 
 **ブログの記事は添付から 1 枚を選んで上書きできる**（管理画面の「OGP に使う」。
-Bluesky のリンクカードにも同じ絵が出る）。詳細は `blog/README.md` の「OGP の絵」。
+Bluesky のリンクカードにも同じ絵が出る）。記事の側の形は `blog/CONTRACT.md` の `ogp`。
 
 作り直すときは `f.` マークと文字を並べた HTML を headless Chrome で 1200x630 に撮り、
 `sharp` の 64 色パレットに落とす。
