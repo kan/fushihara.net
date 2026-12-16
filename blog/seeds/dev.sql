@@ -48,8 +48,8 @@ SELECT v.path, p.id, v.is_canonical, '2026-08-27T00:00:00.000Z'
 -- 解決される」という見たいものが seed で確かめられない。
 --
 -- **R2 の実体は SQL では入らない。** 画像まで表示したいときは別途置く:
---   npx wrangler r2 object put fushihara-net-lily-media/posts/sample/sample.png \
---     --local -c ./wrangler.jsonc --file ./path/to/sample.png
+--   npx cf r2 objects put posts/22222222-2222-4222-8222-222222222222/sample.png \
+--     --bucket-name fushihara-net-lily-media --local --file ./path/to/sample.png
 INSERT INTO media (public_id, post_id, filename, r2_key, mime, bytes, width, height, created_at)
 SELECT '44444444-4444-4444-8444-444444444444', p.id, 'sample.png',
        'posts/22222222-2222-4222-8222-222222222222/sample.png',

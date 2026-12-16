@@ -4,19 +4,17 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev -c ./wrangler.jsonc",
-    "//build": "wrangler.jsonc の assets.directory が dist/ を指すので、テストもデプロイもこれが要る",
-    "build": "node scripts/build.mjs",
-    "pretest": "npm run build",
+    "//dev": "localhost:5173。lily が最初のリクエストでローカルの D1 にマイグレーションを当てる",
+    "dev": "vite",
+    "//build": "lilyAssets() (vite.config.ts) が静的アセットを合わせ、Worker を .cloudflare/output にビルドする",
+    "build": "vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "wrangler types -c ./wrangler.jsonc && tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
-    "//wrangler": "リポジトリ直下に本体の .wrangler/deploy/config.json があると wrangler が両方を見つけて落ちるので、-c で明示する",
-    "//db": "マイグレーションの実体は lily。wrangler.jsonc の migrations_dir が node_modules を直接指している",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local -c ./wrangler.jsonc",
-    "db:migrate": "wrangler d1 migrations apply DB --remote -c ./wrangler.jsonc",
-    "db:seed:local": "wrangler d1 execute DB --local -c ./wrangler.jsonc --file ./seeds/dev.sql",
-    "deploy": "npm run build && wrangler deploy -c ./wrangler.jsonc",
+    "typecheck": "cf workers types && tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
+    "//db:seed:local": "記事を入れる前に表が要るので、lily のマイグレーションを先に当てる (記録は lily が見る d1_migrations と同じ)。ID は cloudflare.config.ts の DB",
+    "db:seed:local": "cf d1 migrations apply d2588105-bed3-4baa-94ba-1140241e494e --local --dir ./node_modules/@kanf/lily/migrations && cf d1 raw d2588105-bed3-4baa-94ba-1140241e494e --local --sql=\"$(cat ./seeds/dev.sql)\"",
+    "//deploy": "ビルドしてからデプロイする。--mode production は外さない (Access と Bluesky の vars は production でだけ入る。cloudflare.config.ts)。マイグレーションはデプロイ後の最初のリクエストで lily が当てる",
+    "deploy": "cf deploy --mode production",
     "test:e2e": "playwright test"
   },
   "//dependencies": "CMS の本体は lily (別リポジトリ github.com/kan/lily)。ここに残るのはテーマが使うもの (hono/html) だけ",
@@ -25,11 +23,13 @@
     "hono": "^5.0.1"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.1.0",
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "cf": "^1.1.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.12",
-    "wrangler": "^4.173.1"
+    "vite": "^8.4.4",
+    "vitest": "^4.1.12"
   }
 }

@@ -9,6 +9,9 @@ lerna-debug.log*
 
 node_modules
 dist
+# cf と Vite の作業場所（ビルドの出力、ローカルの D1 と R2、生成した型）
+.cloudflare
+# wrangler のころの作業場所。手元に残っている古いデータを git に載せないため
 .wrangler
 dist-ssr
 *.local
@@ -24,16 +27,13 @@ dist-ssr
 *.sln
 *.sw?
 
-# wrangler types の生成物
-worker-configuration.d.ts
-
 # Playwright
 /test-results/
 /playwright-report/
 /blob-report/
 
 # blog (独立プロジェクト)
-# node_modules / dist / .wrangler は上の行 (先頭スラッシュ無し) が既にどの階層でも拾う
+# node_modules / dist / .cloudflare は上の行 (先頭スラッシュ無し) が既にどの階層でも拾う
 blog/test-results/
 blog/playwright-report/
 blog/blob-report/
@@ -42,3 +42,10 @@ blog/blob-report/
 app/test-results/
 app/playwright-report/
 app/blob-report/
+
+# 手元の秘密の値。今は使っていないが、誤って置いたときに git へ載せないための保険
+# （cf migrate が足した）
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example

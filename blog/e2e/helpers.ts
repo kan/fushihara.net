@@ -10,7 +10,7 @@ import { MOUNT_PATH } from '../src/site/meta.ts';
 /**
  * テストサーバーのポート。**`playwright.config.ts` もここから読む。**
  * 2 箇所に書くと、片方だけ変えた日に Origin だけが古いまま CSRF で弾かれる。
- * wrangler dev の既定 (8787) とは分ける (dev を開いたままテストを回せるように)。
+ * `npm run dev` の既定 (5173) とは分ける (dev を開いたままテストを回せるように)。
  */
 export const PORT = 8788;
 export const ORIGIN = `http://localhost:${PORT}`;

@@ -7,8 +7,11 @@
  *
  * トークンを先に置くこと。`blog.css` の `:root` が `--code-bg` などをトークンの
  * `light-dark()` の上に重ねる前提になっている。
+ *
+ * **`?raw` を外さないこと。** 外すと Vite が CSS として処理し、default export が
+ * 無いとしてビルドが止まる。
  */
-import tokens from '../../../shared/tokens.css';
-import blog from './blog.css';
+import tokens from '../../../shared/tokens.css?raw';
+import blog from './blog.css?raw';
 
 export const STYLESHEET = `${tokens}\n${blog}`;

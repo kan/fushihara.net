@@ -57,7 +57,7 @@ jobs:
       # `package.json` が `"@kanf/lily": "file:../lily"` に書き換わり lockfile も
       # 一緒に更新される。**両者が整合しているので `npm ci` は成功する**
       # —— 指す先が無くても dangling symlink を張って exit 0 で終わる。
-      # 落ちるのは後ろの `tsc` や `wrangler` で、そこに出るのは素の
+      # 落ちるのは後ろの `tsc` や `vite` で、そこに出るのは素の
       # 「モジュールが見つからない」だけ。原因が読めないので、ここで名指しで止める。
       #
       # `npm ci` より前に置く。パッケージを入れなくても判定できるうえ、
@@ -79,8 +79,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      # E2E は wrangler dev に対して回す。末尾スラッシュの補完も 404 の解決も
-      # Workers の配信側の挙動なので、別のサーバー相手では本番を検証したことにならない。
+      # E2E は Vite の dev サーバー (中で workerd が動く) に対して回す。末尾スラッシュの
+      # 補完も 404 の解決も Workers の配信側の挙動なので、別のサーバー相手では本番を
+      # 検証したことにならない。
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7.0.2
@@ -102,24 +103,28 @@ jobs:
           cache: npm
           cache-dependency-path: blog/package-lock.json
       - run: npm ci
-      # wrangler.jsonc の assets.directory が dist/ を指すので、これが無いと
-      # デプロイする中身が無い (共有と専用の静的アセット + lily の管理画面)。
-      - run: npm run build
-      # **マイグレーションはデプロイより先。** 逆にすると、新しい列を読むコードが
-      # 古いスキーマに当たる時間ができる。裏を返すと migrations/ は追加のみで
-      # 書くという前提で、列や表を落とすときはこの順序では守れない
-      # (そのときは 2 回に分けて出す)。
+      # `cf deploy` がビルド (`vite build`。静的アセットの合流も含む) から行う。
       #
-      # **スキーマの実体は lily。** `wrangler.jsonc` の `migrations_dir` が
-      # `node_modules/@kanf/lily/migrations` を直接指しているので、上の
-      # `npm ci` が済んでいれば当てるものが揃っている。
-      - run: npm run db:migrate
+      # **マイグレーションの手順は無い。** lily (0.10.0 から) が、デプロイ後の
+      # 最初のリクエストで足りないものを当てる (記録は wrangler と同じ
+      # `d1_migrations`)。当て終わるまで、新しいスキーマを読むリクエストは
+      # 失敗しうる。列や表を落とすときは 2 回に分けて出すのは今までと同じ。
+      - run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      # -c を明示するのは、リポジトリ直下に .wrangler/deploy/config.json が
-      # 残っていると「どちらの設定か分からない」で落ちるため。
-      - run: npx wrangler deploy -c ./wrangler.jsonc
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # **マイグレーションの失敗をここで拾う。** lily は当てるのに失敗してもログに
+      # 残してリクエストを配り続けるので、デプロイのステップは成功のまま終わる。
+      # D1 を読む口を叩き、200 でなければジョブを落とす（最初のリクエストで当たる）。
+      # 反映を待つため、回数を区切って再試行する。
+      - name: デプロイ後にブログが D1 を読めるか
+        working-directory: .
+        run: |
+          for i in $(seq 1 6); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://fushihara.net/blog/posts.json?deploy=${GITHUB_SHA}")
+            [ "$status" = 200 ] && exit 0
+            echo "posts.json: $status (試行 $i)"
+            sleep 10
+          done
+          echo '::error::デプロイ後の /blog/posts.json が 200 を返さない。Worker のログで lily: failed to apply D1 migrations を確かめる'
+          exit 1

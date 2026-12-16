@@ -383,8 +383,8 @@ test.describe('配信物', () => {
     const res = await request.get(new URL(href!).pathname);
     expect(res.status()).toBe(200);
 
-    // **ブログ専用の 1 枚**（「ふしはらねっとのぶろぐ」）であること。build.mjs は
-    // 共有の shared/public を先にコピーしてから blog/public を被せているので、
+    // **ブログ専用の 1 枚**（「ふしはらねっとのぶろぐ」）であること。lilyAssets() は
+    // 共有の shared/public を先に置いてから blog/public を被せている (static-assets.ts) ので、
     // 順序が入れ替わると本体の絵（「fushihara.net」）が黙って配られる。
     const served = new Uint8Array(await res.body());
     const own = new Uint8Array(await readFile(new URL('../public/ogp.png', import.meta.url)));

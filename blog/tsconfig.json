@@ -8,13 +8,20 @@
   // **`src/` は入っていない**ので、ここの厳しさは lily のソースに当たらない
   // (それが `.d.ts` を配る理由)。lily を直したときは向こうで `npm run build:lib`
   // を回すこと —— さもないと**古い `.d.ts` に対して型検査が通る**
-  // (`scripts/build.mjs` が mtime で見張っているので、`npm test` なら止まる)。
+  // (lily の `lilyAssets()` が起動時に見張っているので、`npm test` なら止まる)。
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
     "lib": ["ES2022"],
     "skipLibCheck": true,
-    "types": ["@cloudflare/vitest-plugin/types", "./worker-configuration.d.ts"],
+    // `.cloudflare/types` は `cf workers types` が `cloudflare.config.ts` から作る
+    // （git 管理外。`npm run typecheck` が毎回作り直す）。`vite/client` は CSS を
+    // 文字列で読む `?raw` の型（`src/site/stylesheet.ts`）。
+    "types": [
+      "@cloudflare/vitest-plugin/types",
+      "./.cloudflare/types/index.d.ts",
+      "vite/client"
+    ],
 
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -38,7 +45,10 @@
     "src",
     "test",
     "vitest.config.ts",
-    "worker-configuration.d.ts",
+    "vite.config.ts",
+    "static-assets.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types",
     "../shared/theme.ts",
     "../shared/profile.ts",
     "../shared/tokens.css"

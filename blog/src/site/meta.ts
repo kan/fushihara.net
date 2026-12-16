@@ -24,9 +24,9 @@ export const MOUNT_PATH = '/blog';
 const AUTHOR = 'KAN Fushihara (伏原 幹)';
 
 /**
- * mount root 直下に配る静的アセット。**実体は `dist/` の直下**で、favicon 3 点は
+ * mount root 直下に配る静的アセット。**実体は静的アセットの直下**で、favicon 3 点は
  * 本体サイトと共有の `shared/public`、`ogp.png` は `blog/public` (ブログ専用の絵)。
- * どちらも `scripts/build.mjs` が集めてくる。
+ * どちらも `static-assets.ts` の `blogAssets()` が集めてくる。
  *
  * ここに挙げた名前は `createLily()` に渡り、**配信と記事パスの予約の両方**になる。
  * 名前を 2 箇所に書かないよう、テーマ (`site/layout.ts`) もここから引く。

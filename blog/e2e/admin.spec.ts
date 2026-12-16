@@ -10,7 +10,7 @@ import { ID, MOUNT, ORIGIN, url } from './helpers.ts';
  * HTTP と DOM から見えるものだけで合否を出す。管理画面は lily 固有なので、
  * 混ぜるとその線が消える。
  *
- * ローカルでは `ACCESS_TEAM` / `ACCESS_AUD` が空 (`.dev.vars`) なので
+ * ローカルでは `ACCESS_TEAM` / `ACCESS_AUD` が空 (`cloudflare.config.ts` が本番でだけ入れる) なので
  * `localhostOnly` に落ちて開ける。本番は Cloudflare Access の内側。
  */
 
@@ -649,7 +649,7 @@ test.describe('編集画面', () => {
     // `test/bluesky.test.ts`、押せる条件は `test/api/bluesky.test.ts`）。
     //
     // **告知の口はブラウザ側で止める。** 通すと Worker が上流へ投げに行く経路に
-    // 入るので、手元の `.dev.vars` に本物の資格情報を書いた人が E2E を回した
+    // 入るので、手元の設定に本物の資格情報を入れた人が E2E を回した
     // 瞬間に、フィクスチャの記事が本物のタイムラインへ流れる（取り消せない）。
     // 資格情報が空だと 400 になることに安全を預けない。
     await page.route(`**${MOUNT}/api/posts/*/bluesky`, (route) =>

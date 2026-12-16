@@ -10,8 +10,8 @@ import { get, MOUNT, ORIGIN } from './helpers.ts';
 
 describe('認証の配線 (Cloudflare Access)', () => {
   it('Access の設定が無くても実ドメインからは開かない (fail closed)', async () => {
-    // **テストとローカルはここが空。** `.dev.vars` が wrangler.jsonc の値
-    // (本番の Access) を打ち消しているので、選ばれるのは localhostOnly。
+    // **テストとローカルはここが空。** 本番の Access の vars は `production` の
+    // ときだけ入る (cloudflare.config.ts) ので、選ばれるのは localhostOnly。
     // Access を手元で再現できない以上この経路が要るが、**実ドメインからは
     // 必ず拒否する**ので、設定を入れ忘れたまま公開しても管理画面は開かない。
     expect(authMode(env)).toBe('localhost');

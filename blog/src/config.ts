@@ -8,7 +8,7 @@ import { theme } from './site/theme.ts';
 
 export const lily = createLily({
   site: SITE,
-  // route (wrangler.jsonc) と必ずセットで見ること。
+  // route (cloudflare.config.ts) と必ずセットで見ること。
   mountPath: MOUNT_PATH,
   theme,
   // favicon 3 点と ogp.png。**配信と記事パスの予約の両方**がこの一覧から出る。
@@ -22,7 +22,7 @@ export const lily = createLily({
   media: { images: true },
   // 管理画面と管理 API は Cloudflare Access の手前で止まる。ここでの検証は
   // 二重の守りで、Access を経由しない経路で開かないようにするためのもの。
-  // チーム名と AUD は wrangler.jsonc の vars（deployment 固有の値）。
+  // チーム名と AUD は cloudflare.config.ts の vars（deployment 固有の値）。
   //
   // lily の標準構成の既定は `passwordAuth`（secret のパスワード 1 つ）だが、
   // ここは Access のまま。Zero Trust の設定が既にあり、**Worker の手前で止まる**
@@ -40,11 +40,12 @@ export const lily = createLily({
 /**
  * Bluesky の資格情報。**両方揃っているときだけ**告知できる。
  *
- * ハンドルは秘密ではないので `wrangler.jsonc` の `vars`、App Password は
- * `wrangler secret put BLUESKY_APP_PASSWORD`。**アカウントのパスワードを
+ * ハンドルは秘密ではないので `cloudflare.config.ts` の vars、App Password は
+ * Worker の secret（`npx cf workers secrets update`）。**アカウントのパスワードを
  * 入れない**（App Password は Bluesky の設定画面からいつでも失効させられる）。
  *
- * ローカルと CI では `.dev.vars` が両方を空にするので、必ず null になる
+ * ローカルと CI ではハンドルが入らない（vars は本番でだけ入る。
+ * `cloudflare.config.ts`）ので、必ず null になる
  * （手元の操作が本物のタイムラインへ流れない）。
  */
 export function blueskyCredentials(env: {
@@ -55,33 +56,38 @@ export function blueskyCredentials(env: {
   return { identifier: env.BLUESKY_IDENTIFIER, appPassword: env.BLUESKY_APP_PASSWORD };
 }
 
+type AccessEnv = { ACCESS_TEAM?: string; ACCESS_AUD?: string };
+
 /**
  * どちらのアダプタを使うか。**両方揃っているときだけ** Access。
  *
  * 片方だけ設定した状態で「Access が効いているつもり」になるのが一番危ないので、
  * 判定は 1 箇所に置き、テストから直接読めるようにしてある。
  */
-export function authMode(env: {
-  ACCESS_TEAM?: string;
-  ACCESS_AUD?: string;
-}): 'access' | 'localhost' {
-  return env.ACCESS_TEAM && env.ACCESS_AUD ? 'access' : 'localhost';
+export function authMode(env: AccessEnv): 'access' | 'localhost' {
+  return accessSettings(env) ? 'access' : 'localhost';
+}
+
+/**
+ * Access の設定。**両方揃っているときだけ**返す（`authMode()` の判定の本体）。
+ * vars は本番でだけ入る（`cloudflare.config.ts`）ので、型の上でも省略できる。
+ */
+function accessSettings(env: AccessEnv): { team: string; aud: string } | null {
+  return env.ACCESS_TEAM && env.ACCESS_AUD ? { team: env.ACCESS_TEAM, aud: env.ACCESS_AUD } : null;
 }
 
 /** isolate ごとに 1 度だけ出す。リクエストごとに出しても読めないため。 */
 let announced = false;
 
 function selectAuth(env: Env) {
-  const mode = authMode(env);
+  const access = accessSettings(env);
   if (!announced) {
     announced = true;
     console.info(
-      mode === 'access'
+      access
         ? 'lily auth: Cloudflare Access'
         : 'lily auth: localhostOnly（ACCESS_TEAM / ACCESS_AUD が未設定。本番では管理画面が開かない）',
     );
   }
-  return mode === 'access'
-    ? cloudflareAccess({ team: env.ACCESS_TEAM, aud: env.ACCESS_AUD })
-    : localhostOnly();
+  return access ? cloudflareAccess(access) : localhostOnly();
 }

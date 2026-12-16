@@ -6,7 +6,7 @@
  * `<mount>/api/import` に投げる。**生 SQL で seed しない**のは、添付の実体が R2 に
  * 要るから (SQL では D1 の行しか作れず、画像が置けない)。
  *
- * D1 と R2 は `--persist-to .wrangler/e2e` に分けてあり、webServer のコマンドが
+ * D1 と R2 は `.cloudflare/e2e` に分けてあり (`playwright.config.ts`)、webServer のコマンドが
  * 毎回捨てるので、ここは常に空の状態から始まる。
  */
 import { expect, test as setup } from '@playwright/test';
