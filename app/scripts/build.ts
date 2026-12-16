@@ -2,7 +2,7 @@
  * ランチャーの配信物を `dist/` に組み立てる。
  *
  * **Worker のスクリプトは無い。** 配るのは静的アセットだけで、守るのは Cloudflare
- * Access（`wrangler.jsonc` のコメント参照）。中身はリクエストに依らないので、
+ * Access（`cloudflare.config.ts` のコメント参照）。中身はリクエストに依らないので、
  * HTML もここで 1 回だけ作る。
  *
  * Node の型の除去で直接動かす（`node scripts/build.ts`）。そのため import には

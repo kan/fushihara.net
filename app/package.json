@@ -4,21 +4,24 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "//build": "services.ts から dist/ を組み立てる。wrangler.jsonc の assets.directory が dist/ を指すので、dev もデプロイもこれが要る",
+    "//build": "services.ts から dist/ を組み立てる。デプロイも手元の配信も dist/ をそのまま使う",
     "build": "node scripts/build.ts",
-    "//wrangler": "リポジトリ直下に本体の .wrangler/deploy/config.json があると wrangler が両方を見つけて落ちるので、-c で明示する",
-    "serve": "npm run build && wrangler dev -c ./wrangler.jsonc",
-    "//dev": "ポートはブログの dev（8787）と E2E（8789。playwright.config.ts も serve を使う）と分ける",
+    "//serve": "vite-plugin で workerd に載せて配る。_headers を当てるため dev ではなく build → preview（vite.config.ts）",
+    "serve": "npm run build && vite build && vite preview --strictPort",
+    "//dev": "ポートは本体とブログの dev（5173）と E2E（8789。playwright.config.ts も serve を使う）と分ける",
     "dev": "npm run serve -- --port 8790",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "deploy": "npm run build && wrangler deploy -c ./wrangler.jsonc"
+    "//deploy": "E2E（serve）が見たのと同じ vite build の出力を上げる。設定は cloudflare.config.ts",
+    "deploy": "npm run build && vite build && cf deploy --prebuilt"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.1.0",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
+    "cf": "^1.1.0",
     "sharp": "^0.35.6",
     "typescript": "^7.0.2",
-    "wrangler": "^4.173.1"
+    "vite": "^8.4.4"
   }
 }

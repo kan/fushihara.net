@@ -23,16 +23,19 @@
 ```bash
 npm install
 npm run build      # services.ts から dist/ を作る（PNG のアイコンも SVG から起こす）
-npm run dev        # build して wrangler dev（localhost:8790）
+npm run dev        # build して vite preview（localhost:8790。_headers も当たる）
 npm run typecheck
-npm run test:e2e   # wrangler dev に対して回す（localhost:8789）
-npm run deploy     # build して wrangler deploy
+npm run test:e2e   # vite preview に対して回す（localhost:8789）
+npm run deploy     # build → vite build → cf deploy --prebuilt
 ```
+
+Worker の設定は `cloudflare.config.ts`。`vite.config.ts` は `dist/` を静的アセットとして
+`.cloudflare/output` へ出す。E2E とデプロイは同じ出力を使う。
 
 ## Access とデプロイ
 
 **アプリ側に認証は無い。** 入口は Custom Domain の `app.fushihara.net` だけにし
-（`workers_dev` と `preview_urls` は閉じてある）、Access で守る。
+（`workersDev` と `previewUrls` は閉じてある）、Access で守る。
 
 - **初回のデプロイより前に Access のアプリを作る。** main への push で
   `.github/workflows/deploy-app.yml` がデプロイするので、先に push すると
