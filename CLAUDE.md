@@ -62,9 +62,10 @@ wrangler は使わない（依存にも無い）。** 経緯は
 [#69](https://github.com/kan/fushihara.net/issues/69)。`wrangler.jsonc` や `wrangler` の
 コマンドを足して戻さないこと。
 
-- **本体の `cloudflare.config.ts` は `domains` と `workersDev: true` / `previewUrls: true` を
-  明示している。** cf の既定では、domains か route があると workers.dev が閉じる。
-  wrangler の既定（開く）とは逆なので、書かないと、デプロイで今まで開いていた workers.dev が閉じる
+- **3 つとも workers.dev と preview URL は閉じてある。**
+  設定は `workersDev: false` と `previewUrls: false`。入口は本体とランチャーが Custom Domain、ブログが route だけ。
+  cf の既定も同じ（domains か route があると閉じる）だが、意図を残すために本体と
+  ランチャーは明示している
 - ビルドの出力は `.cloudflare/output/v1/`、型は `cf workers types` が `.cloudflare/types/` に
   作る（どちらも git 管理外）。手元の D1 と R2 は `.cloudflare/state`
 

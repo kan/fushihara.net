@@ -14,10 +14,10 @@ export default defineConfig({
 
     // cf はデプロイのたびに domain の設定を当てるので、ここに書いて持つ。
     domains: ['fushihara.net'],
-    // **workers.dev と preview URL は明示する。** cf の既定は「domains があれば
-    // false」で、書かないとデプロイで今まで有効だった workers.dev が閉じる。
-    workersDev: true,
-    previewUrls: true,
+    // workers.dev と preview URL は閉じる。入口は Custom Domain だけにする。
+    // cf の既定も「domains があれば false」だが、意図を残すために明示する。
+    workersDev: false,
+    previewUrls: false,
 
     assets: {
       // **notFoundHandling は指定しない（既定の "none"）。** どのアセットにも
