@@ -15,17 +15,17 @@
     "typecheck": "cf workers types && tsc -b"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.1.0",
-    "@cloudflare/vitest-plugin": "^1.11.3",
-    "@playwright/test": "^1.66.0",
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "cf": "^1.1.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vitest": "^4.1.12"
   },
   "dependencies": {
     "@kanf/wema": "^0.18.0",
-    "simple-icons": "^16.40.0"
+    "simple-icons": "^16.41.0"
   }
 }
