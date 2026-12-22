@@ -16,12 +16,12 @@
     "deploy": "npm run build && vite build && cf deploy --prebuilt"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.1.0",
-    "@playwright/test": "^1.66.0",
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "cf": "^1.1.0",
     "sharp": "^0.35.6",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4"
   }
 }
