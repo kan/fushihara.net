@@ -1052,6 +1052,5 @@ lily の `exports` が `dist/lib`（`tsc` が出した `.js` + `.d.ts`）を指�
   `typescript/lib/tsc` を公開しないので、それを require する vue-tsc（Volar）が
   起動できず `ERR_PACKAGE_PATH_NOT_EXPORTED` で落ちる。ignore はあちらの
   `.github/dependabot.yml` にある。**本体にも blog にも vue-tsc は無いので、この
-  制約はこちらに効かない**（本体は 7 系で動いている）。**blog の `typescript` も
-  `^6.0.3` だが、これは vue-tsc が blog にあったころの値が残っているだけ**で、
+  制約はこちらに効かない**（本体、blog、`app/` とも 7 系で動いている）。
   このリポジトリの `.github/dependabot.yml` に TypeScript の ignore は無い
